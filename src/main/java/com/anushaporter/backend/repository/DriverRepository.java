@@ -8,8 +8,12 @@ import java.util.Optional;
 
 @Repository
 public interface DriverRepository extends JpaRepository<Driver, Long> {
-    Optional<Driver> findByEmail(String email);
     Optional<Driver> findByEmailIgnoreCase(String email);
+
+    default Optional<Driver> findByEmail(String email) {
+        return email == null ? Optional.empty() : findByEmailIgnoreCase(email);
+    }
+
     Optional<Driver> findFirstByEmailIgnoreCaseOrderByIdDesc(String email);
     Optional<Driver> findByPhone(String phone);
     Optional<Driver> findFirstByPhoneOrderByIdDesc(String phone);

@@ -8,6 +8,9 @@ import java.util.Optional;
 
 @Repository
 public interface CouponRepository extends JpaRepository<Coupon, Long> {
-    Optional<Coupon> findByCode(String code);
     Optional<Coupon> findByCodeIgnoreCase(String code);
+
+    default Optional<Coupon> findByCode(String code) {
+        return code == null ? Optional.empty() : findByCodeIgnoreCase(code);
+    }
 }

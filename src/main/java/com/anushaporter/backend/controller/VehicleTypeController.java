@@ -56,6 +56,9 @@ public class VehicleTypeController {
     @Autowired(required = false)
     private com.anushaporter.backend.repository.PorterServiceRepository porterServiceRepository;
 
+    @Autowired(required = false)
+    private com.anushaporter.backend.service.S3ImageService s3ImageService;
+
     @PostConstruct
     public void initVehicleTypes() {
         // Baseline passenger vehicle seeding disabled: only admin-managed vehicles will show.
@@ -90,7 +93,9 @@ public class VehicleTypeController {
                 }
                 if ((typeKey.contains("cab") || "6".equals(idKey)) && (vt.getImageUrl() == null
                         || vt.getImageUrl().isBlank() || vt.getImageUrl().contains("/vehicles/cab.png"))) {
-                    vt.setImageUrl("https://poteranusha.s3.ap-south-2.amazonaws.com/vehicles/cab.png");
+                    vt.setImageUrl(s3ImageService != null
+                            ? s3ImageService.getPublicUrl("vehicles/cab.png")
+                            : "https://poteranusha.s3.ap-south-2.amazonaws.com/vehicles/cab.png");
                     changed = true;
                 }
                 if (changed) {
@@ -701,6 +706,9 @@ public class VehicleTypeController {
                 || rawImageUrl.endsWith("/vehicles/bike.png")
                 || rawImageUrl.endsWith("/vehicles/auto.png")) {
             rawImageUrl = resolveDefaultVehicleImageUrl(typeKey, nameKey, idKey);
+            if (s3ImageService != null && rawImageUrl.endsWith("/vehicles/cab.png")) {
+                rawImageUrl = s3ImageService.getPublicUrl("vehicles/cab.png");
+            }
         }
         map.put("imageUrl", rawImageUrl);
         map.put("baseFare", v.getBaseFare() != null ? v.getBaseFare() : 40.0);

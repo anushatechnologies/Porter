@@ -23,7 +23,6 @@ public class PaymentWebhookEvent {
     @Column(length = 64)
     private String eventType;
 
-    @Lob
     @Column(columnDefinition = "TEXT")
     private String payloadRaw;
 

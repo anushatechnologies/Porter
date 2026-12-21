@@ -21,6 +21,9 @@ public class BannerController {
     @Autowired
     private BannerRepository bannerRepository;
 
+    @Autowired(required = false)
+    private com.anushaporter.backend.service.S3ImageService s3ImageService;
+
     @Autowired
     private JwtUtil jwtUtil;
 
@@ -36,7 +39,9 @@ public class BannerController {
             // Seed a default promo banner if empty
             Banner b = new Banner();
             b.setTitle("Monsoon Offer");
-            b.setImageUrl("https://poteranusha.s3.ap-south-2.amazonaws.com/banners/promo1.png");
+            b.setImageUrl(s3ImageService != null
+                    ? s3ImageService.getPublicUrl("banners/promo1.png")
+                    : "https://poteranusha.s3.ap-south-2.amazonaws.com/banners/promo1.png");
             b.setActive(true);
             bannerRepository.save(b);
             banners = List.of(b);

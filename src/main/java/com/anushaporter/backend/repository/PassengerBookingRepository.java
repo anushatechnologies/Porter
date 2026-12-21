@@ -20,11 +20,15 @@ public interface PassengerBookingRepository extends JpaRepository<PassengerBooki
 
     List<PassengerBooking> findByCustomerIdOrderByCreatedAtDesc(Long customerId);
 
-    List<PassengerBooking> findByCustomerEmailOrderByCreatedAtDesc(String customerEmail);
+    List<PassengerBooking> findByCustomerEmailIgnoreCaseOrderByCreatedAtDesc(String customerEmail);
+
+    default List<PassengerBooking> findByCustomerEmailOrderByCreatedAtDesc(String customerEmail) {
+        return customerEmail == null ? List.of() : findByCustomerEmailIgnoreCaseOrderByCreatedAtDesc(customerEmail);
+    }
 
     @Query("SELECT b FROM PassengerBooking b WHERE " +
            "(:phone IS NOT NULL AND b.customerPhone = :phone) OR " +
-           "(:email IS NOT NULL AND b.customerEmail = :email) OR " +
+           "(:email IS NOT NULL AND LOWER(b.customerEmail) = LOWER(:email)) OR " +
            "(:customerId IS NOT NULL AND b.customerId = :customerId) " +
            "ORDER BY b.createdAt DESC")
     List<PassengerBooking> findForCustomer(

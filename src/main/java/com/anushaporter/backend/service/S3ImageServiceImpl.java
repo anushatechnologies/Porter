@@ -40,6 +40,12 @@ public class S3ImageServiceImpl implements S3ImageService {
     @Value("${aws.s3.region:ap-south-2}")
     private String regionName;
 
+    @Value("${aws.s3.endpoint:}")
+    private String s3Endpoint;
+
+    @Value("${aws.s3.public-base-url:}")
+    private String configuredPublicBaseUrl;
+
     @Value("${file.upload-dir:uploads/}")
     private String baseUploadDir;
 
@@ -245,17 +251,67 @@ public class S3ImageServiceImpl implements S3ImageService {
             return false;
         }
         String clean = storageService.sanitizeUri(url).toLowerCase();
-        return clean.contains(bucketName.toLowerCase() + ".s3.") ||
-                clean.contains(bucketName.toLowerCase() + ".s3-") ||
-                clean.contains(bucketName.toLowerCase() + ".s3.amazonaws.com") ||
-                clean.contains("amazonaws.com/" + bucketName.toLowerCase()) ||
+        String lowerBucket = bucketName.toLowerCase();
+        String publicBase = resolvePublicBaseUrl().toLowerCase();
+
+        if (clean.startsWith(publicBase + "/") || clean.equals(publicBase)) {
+            return true;
+        }
+        if (clean.contains(".supabase.co/storage/v1/object/public/" + lowerBucket + "/") ||
+                clean.contains(".supabase.co/storage/v1/s3/" + lowerBucket + "/")) {
+            return true;
+        }
+        return clean.contains(lowerBucket + ".s3.") ||
+                clean.contains(lowerBucket + ".s3-") ||
+                clean.contains(lowerBucket + ".s3.amazonaws.com") ||
+                clean.contains("amazonaws.com/" + lowerBucket) ||
                 clean.contains("poteranusha.s3");
     }
 
     @Override
     public String getPublicUrl(String key) {
         String cleanKey = key.startsWith("/") ? key.substring(1) : key;
-        return "https://" + bucketName + ".s3." + regionName + ".amazonaws.com/" + cleanKey;
+        return resolvePublicBaseUrl() + "/" + cleanKey;
+    }
+
+    /**
+     * Resolves the public object base URL (without trailing slash).
+     * Supports:
+     * 1. Explicit aws.s3.public-base-url (e.g. https://<ref>.supabase.co/storage/v1/object/public/<bucket>)
+     * 2. Auto-derived Supabase public URL when aws.s3.endpoint is a Supabase S3 endpoint
+     *    (https://<ref>.storage.supabase.co/storage/v1/s3 -> https://<ref>.supabase.co/storage/v1/object/public/<bucket>)
+     * 3. Other custom S3-compatible endpoints (<endpoint>/<bucket>)
+     * 4. Standard AWS S3 virtual-hosted URL (https://<bucket>.s3.<region>.amazonaws.com)
+     */
+    String resolvePublicBaseUrl() {
+        if (configuredPublicBaseUrl != null && !configuredPublicBaseUrl.isBlank()) {
+            String base = stripTrailingSlashes(configuredPublicBaseUrl.trim());
+            if (base.endsWith("/storage/v1/object/public")) {
+                return base + "/" + bucketName;
+            }
+            return base;
+        }
+
+        if (s3Endpoint != null && !s3Endpoint.isBlank()) {
+            String endpoint = stripTrailingSlashes(s3Endpoint.trim());
+            if (endpoint.toLowerCase().contains("supabase.co") && endpoint.endsWith("/storage/v1/s3")) {
+                String supabasePublicHost = endpoint
+                        .replace(".storage.supabase.co", ".supabase.co")
+                        .replaceAll("/storage/v1/s3$", "");
+                return supabasePublicHost + "/storage/v1/object/public/" + bucketName;
+            }
+            return endpoint + "/" + bucketName;
+        }
+
+        return "https://" + bucketName + ".s3." + regionName + ".amazonaws.com";
+    }
+
+    private String stripTrailingSlashes(String value) {
+        String result = value;
+        while (result.endsWith("/")) {
+            result = result.substring(0, result.length() - 1);
+        }
+        return result;
     }
 
     private String cleanFolderName(String folder) {
@@ -303,13 +359,24 @@ public class S3ImageServiceImpl implements S3ImageService {
                 ? fallbackContentType : "image/jpeg";
     }
 
-    private String extractKeyFromS3Url(String s3Url) {
+    String extractKeyFromS3Url(String s3Url) {
         try {
             URI uri = URI.create(s3Url);
             String path = uri.getPath();
             if (path != null) {
                 while (path.startsWith("/")) {
                     path = path.substring(1);
+                }
+                // Supabase public/signed/S3 URL prefixes
+                String[] supabasePrefixes = new String[]{
+                        "storage/v1/object/public/" + bucketName + "/",
+                        "storage/v1/object/sign/" + bucketName + "/",
+                        "storage/v1/s3/" + bucketName + "/"
+                };
+                for (String prefix : supabasePrefixes) {
+                    if (path.startsWith(prefix)) {
+                        return path.substring(prefix.length());
+                    }
                 }
                 // If path starts with bucket name (path style), strip it
                 if (path.startsWith(bucketName + "/")) {

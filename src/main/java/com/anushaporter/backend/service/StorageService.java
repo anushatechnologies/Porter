@@ -17,11 +17,13 @@ public class StorageService {
     @Autowired(required = false)
     private S3Presigner s3Presigner;
 
-    // Pattern to match standard S3 URLs:
+    // Pattern to match standard AWS S3 URLs and Supabase S3 API URLs:
     // e.g. https://bucket-name.s3.ap-south-2.amazonaws.com/path/to/file.jpg
     // or https://s3.ap-south-2.amazonaws.com/bucket-name/path/to/file.jpg
+    // or https://<project-ref>.storage.supabase.co/storage/v1/s3/<bucket>/path/to/file.jpg
     private static final Pattern S3_VIRTUAL_HOST_PATTERN = Pattern.compile("^https?://([^.]+)\\.s3[.-][^/]+\\.amazonaws\\.com/(.+)$");
     private static final Pattern S3_PATH_STYLE_PATTERN = Pattern.compile("^https?://s3[.-][^/]+\\.amazonaws\\.com/([^/]+)/(.+)$");
+    private static final Pattern SUPABASE_S3_API_PATTERN = Pattern.compile("^https?://[^/]+\\.supabase\\.co/storage/v1/s3/([^/]+)/(.+)$");
 
     /**
      * Sanitizes any URI to eliminate duplicated or prepended hostnames.
@@ -47,12 +49,17 @@ public class StorageService {
     }
 
     /**
-     * Generates a pre-signed URL for an S3 object (valid for 2 hours) to prevent 403 Forbidden,
-     * or returns the sanitized URL if presigning is unavailable.
+     * Returns public Supabase Storage URLs directly without presigning, or generates a pre-signed URL
+     * for private/AWS S3 URLs (valid for 2 hours) to prevent 403 Forbidden.
      */
     public String getPresignedOrSanitizedUrl(String uri) {
         String cleanUrl = sanitizeUri(uri);
         if (cleanUrl.isEmpty() || s3Presigner == null) {
+            return cleanUrl;
+        }
+
+        // Supabase public bucket URLs are directly accessible without presigning
+        if (cleanUrl.toLowerCase().contains(".supabase.co/storage/v1/object/public/")) {
             return cleanUrl;
         }
 
@@ -69,6 +76,12 @@ public class StorageService {
                 if (pathStyleMatcher.matches()) {
                     bucket = pathStyleMatcher.group(1);
                     key = pathStyleMatcher.group(2);
+                } else {
+                    Matcher supabaseS3Matcher = SUPABASE_S3_API_PATTERN.matcher(cleanUrl);
+                    if (supabaseS3Matcher.matches()) {
+                        bucket = supabaseS3Matcher.group(1);
+                        key = supabaseS3Matcher.group(2);
+                    }
                 }
             }
 

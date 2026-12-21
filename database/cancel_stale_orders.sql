@@ -1,6 +1,6 @@
 -- =======================================================================
 -- Anusha Porter - Cancel Stale Test Orders and Expire Pending Offers
--- Run this once on your MySQL RDS database to clean up old test orders
+-- Run this once on your PostgreSQL RDS database to clean up old test orders
 -- =======================================================================
 
 -- 1. Cancel unassigned orders that were left in searching or pending status

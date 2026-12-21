@@ -34,6 +34,9 @@ public class PassengerDataSeeder implements CommandLineRunner {
     @org.springframework.beans.factory.annotation.Autowired(required = false)
     private com.anushaporter.backend.repository.VehicleTypeRepository vehicleTypeRepository;
 
+    @org.springframework.beans.factory.annotation.Autowired(required = false)
+    private com.anushaporter.backend.service.S3ImageService s3ImageService;
+
     @Override
     public void run(String... args) {
         try {
@@ -76,7 +79,9 @@ public class PassengerDataSeeder implements CommandLineRunner {
             });
             categoryRepository.findByCategoryCode("HATCHBACK").ifPresent(hatchback -> {
                 if (hatchback.getImageUrl() == null || hatchback.getImageUrl().contains("unsplash.com")) {
-                    hatchback.setImageUrl("https://poteranusha.s3.ap-south-2.amazonaws.com/vehicles/cab.png");
+                    hatchback.setImageUrl(s3ImageService != null
+                            ? s3ImageService.getPublicUrl("vehicles/cab.png")
+                            : "https://poteranusha.s3.ap-south-2.amazonaws.com/vehicles/cab.png");
                     categoryRepository.save(hatchback);
                 }
             });
