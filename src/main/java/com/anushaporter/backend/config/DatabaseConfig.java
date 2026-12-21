@@ -22,10 +22,10 @@ public class DatabaseConfig {
     @Value("${spring.datasource.driver-class-name:}")
     private String configuredDriver;
 
-    @Value("${spring.datasource.username:${RDS_USERNAME:postgres}}")
+    @Value("${spring.datasource.username:${POSTGRES_USERNAME:postgres}}")
     private String configuredUsername;
 
-    @Value("${spring.datasource.password:${RDS_PASSWORD:}}")
+    @Value("${spring.datasource.password:${POSTGRES_PASSWORD:}}")
     private String configuredPassword;
 
     @Bean
@@ -91,7 +91,7 @@ public class DatabaseConfig {
                 }
 
                 /*
-                 * PostgreSQL SSL parameter for remote hosts (e.g., AWS RDS)
+                 * PostgreSQL SSL parameter for remote hosts (e.g., Supabase / cloud Postgres)
                  */
                 boolean isLocalHost = hostAndPath.startsWith("localhost")
                         || hostAndPath.startsWith("127.0.0.1");
@@ -137,7 +137,7 @@ public class DatabaseConfig {
         } else if (url.startsWith("jdbc:mysql:")) {
 
             throw new IllegalStateException(
-                    "MySQL JDBC URL detected, but this application is configured for PostgreSQL. Update RDS_URL to jdbc:postgresql://...: " + url);
+                    "MySQL JDBC URL detected, but this application is configured for PostgreSQL. Update POSTGRES_URL to jdbc:postgresql://...: " + url);
 
         } else {
 

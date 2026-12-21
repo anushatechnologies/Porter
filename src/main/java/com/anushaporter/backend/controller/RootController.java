@@ -45,7 +45,7 @@ public class RootController {
 
     /**
      * Public DB Diagnostics endpoint
-     * Tests live connection to AWS RDS / PostgreSQL and reports table record counts.
+     * Tests live connection to PostgreSQL and reports table record counts.
      */
     @GetMapping({"/health/db", "/api/health/db", "/status/db", "/api/status/db"})
     public ResponseEntity<Map<String, Object>> dbHealth() {
